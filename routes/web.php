@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Service;
 use App\Models\Barber;
 use App\Models\Booking;
+use App\Models\Shift;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminBookingController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Admin\AdminShiftController;
 use App\Http\Controllers\Admin\AdminCustomerController;
 use App\Http\Controllers\Admin\AdminFinanceController;
 use App\Http\Controllers\Admin\AdminReportController;
+
 
 // ==========================
 // HALAMAN HOME
@@ -50,9 +52,12 @@ Route::get('/barber', function () {
 
 Route::get('/booking', function () {
     $services = Service::all();
-    $barbers = Barber::all();
+    $barbers  = Barber::all();
+    $shifts   = Shift::whereDate('shift_date', '>=', now()->toDateString())
+        ->get()
+        ->mapWithKeys(fn ($s) => [$s->barber_id . '_' . $s->shift_date => $s->shift_type]);
 
-    return view('booking', compact('services', 'barbers'));
+    return view('booking', compact('services', 'barbers', 'shifts'));
 });
 
 Route::post('/booking', function (Request $request) {
@@ -64,34 +69,53 @@ Route::post('/booking', function (Request $request) {
 
     $request->validate([
         'customer_name' => 'required|string|max:255',
-        'service_id' => 'required|exists:services,id',
-        'barber_id' => 'required|exists:barbers,id',
-        'booking_date' => 'required|date|after_or_equal:today',
-        'booking_time' => 'required|in:10:00,11:00,12:00,13:00,14:00,15:00,16:00,17:00,18:00,19:00',
+        'service_id'    => 'required|exists:services,id',
+        'barber_id'     => 'required|exists:barbers,id',
+        'booking_date'  => 'required|date|after_or_equal:today',
+        'booking_time'  => 'required|in:10:00,11:00,12:00,13:00,14:00,15:00,16:00,17:00,18:00,19:00',
+    ], [
+        'customer_name.required' => 'Nama pelanggan wajib diisi.',
+        'service_id.required'    => 'Silakan pilih layanan terlebih dahulu.',
+        'barber_id.required'     => 'Silakan pilih barber terlebih dahulu.',
+        'booking_date.required'  => 'Tanggal booking wajib dipilih.',
+        'booking_time.required'  => 'Jam booking wajib dipilih.',
     ]);
 
+    $cekShift = Shift::cekKetersediaan(
+        $request->barber_id,
+        $request->booking_date,
+        $request->booking_time
+    );
+
+    if (!$cekShift['valid']) {
+        return back()
+            ->withInput()
+            ->with('error', $cekShift['message'])
+            ->withErrors(['booking_time' => $cekShift['message']]);
+    }
+
     $jadwalBentrok = Booking::where('barber_id', $request->barber_id)
-        ->where('booking_date', $request->booking_date)
+        ->whereDate('booking_date', $request->booking_date)
         ->where('booking_time', $request->booking_time)
         ->whereIn('status', ['pending', 'confirmed'])
         ->exists();
 
     if ($jadwalBentrok) {
+        $pesanBentrok = 'Barber sudah memiliki booking pada jam tersebut. Silakan pilih jam atau barber lain.';
         return back()
-            ->withErrors([
-                'booking_time' => 'Barber sudah memiliki booking pada jam tersebut.'
-            ])
-            ->withInput();
+            ->withInput()
+            ->with('error', $pesanBentrok)
+            ->withErrors(['booking_time' => $pesanBentrok]);
     }
 
     $booking = Booking::create([
-        'user_id' => Auth::id(),
+        'user_id'       => Auth::id(),
         'customer_name' => $request->customer_name,
-        'service_id' => $request->service_id,
-        'barber_id' => $request->barber_id,
-        'booking_date' => $request->booking_date,
-        'booking_time' => $request->booking_time,
-        'status' => 'pending',
+        'service_id'    => $request->service_id,
+        'barber_id'     => $request->barber_id,
+        'booking_date'  => $request->booking_date,
+        'booking_time'  => $request->booking_time,
+        'status'        => 'pending',
     ]);
 
     session(['booking_id' => $booking->id]);

@@ -11,21 +11,27 @@ class AdminDashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $tanggal = $request->input('date', Carbon::now('Asia/Makassar')->toDateString());
+        $tanggal =$request->input('date', Carbon::now('Asia/Makassar')->toDateString());
 
-        $totalReservasi = DB::table('bookings')->whereDate('booking_date', $tanggal)->count();
-        $menungguKonfirmasi = DB::table('bookings')->whereIn('status', ['pending', 'MenungguKonfirmasi'])->count();
+        $totalReservasi = DB::table('bookings')
+            ->whereDate('booking_date', $tanggal)
+            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->count();
+
+        $menungguKonfirmasi = DB::table('bookings')
+            ->where('status', 'pending')
+            ->count();
+
         $grossPendapatan = DB::table('bookings')
             ->join('services', 'bookings.service_id', '=', 'services.id')
             ->whereDate('bookings.booking_date', $tanggal)
-            ->whereNotIn('bookings.status', ['cancelled', 'Dibatalkan'])
+            ->whereNotIn('bookings.status', ['cancelled', 'rejected'])
             ->sum('services.price');
 
         $barberStats = DB::table('barbers')
-            ->leftJoin('bookings', function ($join) use ($tanggal) {
-                $join->on('barbers.id', '=', 'bookings.barber_id')
+            ->leftJoin('bookings', function ($join) use ($tanggal) {$join->on('barbers.id', '=', 'bookings.barber_id')
                      ->whereDate('bookings.booking_date', '=', $tanggal)
-                     ->whereNotIn('bookings.status', ['cancelled', 'Dibatalkan']);
+                     ->whereNotIn('bookings.status', ['cancelled', 'rejected']);
             })
             ->leftJoin('services', 'bookings.service_id', '=', 'services.id')
             ->select(
@@ -35,6 +41,7 @@ class AdminDashboardController extends Controller
                 DB::raw('COALESCE(SUM(services.price), 0) as omzet')
             )
             ->groupBy('barbers.id', 'barbers.name')
+            ->orderBy('barbers.name')
             ->get();
 
         $bookingTerdekat = DB::table('bookings')
@@ -52,15 +59,25 @@ class AdminDashboardController extends Controller
             ->get();
 
         return view('Admin.dashboard', compact(
-            'tanggal', 'totalReservasi', 'menungguKonfirmasi', 'grossPendapatan', 'barberStats', 'bookingTerdekat'
+            'tanggal',
+            'totalReservasi',
+            'menungguKonfirmasi',
+            'grossPendapatan',
+            'barberStats',
+            'bookingTerdekat'
         ));
     }
 
-    public function updateStatus(Request $request,int $id)
+    public function updateStatus(Request $request, int$id)
     {
-        $aksi = $request->input('status');
-        DB::table('bookings')->where('id', $id)->update(['status' => $aksi]);
+        $validated =$request->validate([
+            'status' => 'required|in:pending,confirmed,cancelled,rejected',
+        ]);
 
-        return back()->with('success', "Status booking #{$id} berhasil diubah menjadi {$aksi}.");
+        DB::table('bookings')
+            ->where('id', $id)
+            ->update(['status' => $validated['status']]);
+
+        return back()->with('success', "Status booking #CB-" . str_pad($id, 4, '0', STR_PAD_LEFT) . " berhasil diperbarui.");
     }
 }

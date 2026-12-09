@@ -5,13 +5,20 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <small class="text-uppercase text-muted fw-bold">Canggu Batu Bolong Station • Operasional Live</small>
-        <h3 class="fw-bold mb-0">Selamat Datang, {{ auth()->user()->name ?? 'Dyah' }}!</h3>
+        <h3 class="fw-bold mb-0">Selamat Datang, {{ auth()->user()->name ?? 'Admin' }}!</h3>
     </div>
-    <form method="GET" class="d-flex gap-2">
+    <form method="GET" action="{{ route('admin.dashboard') }}" class="d-flex gap-2">
         <input type="date" name="date" value="{{ $tanggal }}" class="form-control">
         <button type="submit" class="btn btn-navy">Filter</button>
     </form>
 </div>
+
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
 
 <!-- 3 Kartu Statistik Utama -->
 <div class="row g-3 mb-4">
@@ -40,17 +47,21 @@
     <div class="col-lg-5">
         <div class="stat-card h-100">
             <h6 class="fw-bold mb-3">Booking per Barber (Hari Ini)</h6>
-            @foreach($barberStats as $barber)
-                @php $persen = min(100, ($barber->total_slot / 10) * 100); @endphp
-                <div class="p-3 mb-3 rounded-3 border bg-light">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold">{{ $barber->name }}</span>
-                        <span class="fw-bold text-primary">Rp {{ number_format($barber->omzet, 0, ',', '.') }}</span>
+            @if($barberStats->isEmpty())
+                <p class="text-muted small text-center py-4 mb-0">Belum ada data barber terdaftar.</p>
+            @else
+                @foreach($barberStats as $barber)
+                    @php $persen = min(100, ($barber->total_slot / 10) * 100); @endphp
+                    <div class="p-3 mb-3 rounded-3 border bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold">{{ $barber->name }}</span>
+                            <span class="fw-bold text-primary">Rp {{ number_format($barber->omzet, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="small text-muted mb-2">{{ $barber->total_slot }} / 10 Slot Terisi</div>
+                        <progress class="w-100 progress-thin" value="{{ $persen }}" max="100"></progress>
                     </div>
-                    <div class="small text-muted mb-2">{{ $barber->total_slot }} / 10 Slot Terisi</div>
-                    <progress class="w-100 progress-thin" value="{{ $persen }}" max="100"></progress>
-                </div>
-            @endforeach
+                @endforeach
+            @endif
         </div>
     </div>
 
@@ -70,7 +81,7 @@
                             <th>Barber</th>
                             <th>Layanan</th>
                             <th>Status</th>
-                            <th>Aksi</th>
+                            <th class="text-end">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -80,6 +91,14 @@
                             </tr>
                         @else
                             @foreach($bookingTerdekat as $b)
+                                @php
+                                    $statusConfig = match($b->status) {
+                                        'confirmed' => ['class' => 'primary', 'label' => 'Dikonfirmasi'],
+                                        'cancelled' => ['class' => 'secondary', 'label' => 'Dibatalkan'],
+                                        'rejected'  => ['class' => 'danger', 'label' => 'Ditolak'],
+                                        default     => ['class' => 'warning text-dark', 'label' => 'Pending'],
+                                    };
+                                @endphp
                                 <tr>
                                     <td>
                                         <div class="fw-bold">{{ substr($b->booking_time, 0, 5) }} WITA</div>
@@ -94,26 +113,32 @@
                                         <div class="fw-semibold text-success">Rp {{ number_format($b->total_price, 0, ',', '.') }}</div>
                                     </td>
                                     <td>
-                                        <span class="badge bg-{{ $b->status == 'Dikonfirmasi' ? 'primary' : (in_array($b->status, ['pending', 'MenungguKonfirmasi']) ? 'warning text-dark' : ($b->status == 'Selesai' ? 'success' : 'secondary')) }}">
-                                            {{ $b->status }}
-                                        </span>
+                                        <span class="badge bg-{{ $statusConfig['class'] }}">{{ $statusConfig['label'] }}</span>
                                     </td>
-                                    <td>
-                                        @if(in_array($b->status, ['pending', 'MenungguKonfirmasi']))
-                                            <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
-                                                @csrf
-                                                @method('PATCH')
-                                                <input type="hidden" name="status" value="Dikonfirmasi">
-                                                <button class="btn btn-navy btn-sm">Konfirmasi</button>
-                                            </form>
-                                        @elseif($b->status == 'Dikonfirmasi')
-                                            <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
-                                                @csrf
-                                                @method('PATCH')
-                                                <input type="hidden" name="status" value="Selesai">
-                                                <button class="btn btn-success btn-sm">Selesai</button>
-                                            </form>
-                                        @endif
+                                    <td class="text-end">
+                                        <div class="btn-group btn-group-sm">
+                                            @if($b->status === 'pending')
+                                                <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="status" value="confirmed">
+                                                    <button type="submit" class="btn btn-navy btn-sm">Konfirmasi</button>
+                                                </form>
+                                                <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline ms-1">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="status" value="rejected">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Tolak reservasi ini?')">Tolak</button>
+                                                </form>
+                                            @elseif($b->status === 'confirmed')
+                                                <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="status" value="cancelled">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Batalkan reservasi ini?')">Batalkan</button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -121,6 +146,7 @@
                     </tbody>
                 </table>
             </div>
+        </div>
     </div>
 </div>
 @endsection

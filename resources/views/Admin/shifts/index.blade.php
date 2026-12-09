@@ -10,15 +10,31 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <div class="btn-group bg-white border rounded">
-                <button type="button" class="btn btn-sm btn-light">&larr;</button>
-                <span class="btn btn-sm btn-light disabled text-dark fw-semibold">23 Nov – 29 Nov 2026</span>
-                <button type="button" class="btn btn-sm btn-light">&rarr;</button>
+                <a href="{{ route('admin.shifts.index', ['week' => $prevWeek]) }}" class="btn btn-sm btn-light">&larr;</a>
+                <span class="btn btn-sm btn-light disabled text-dark fw-semibold">
+                    {{ $startOfWeek->translatedFormat('d M') }} – {{ $endOfWeek->translatedFormat('d M Y') }}
+                </span>
+                <a href="{{ route('admin.shifts.index', ['week' => $nextWeek]) }}" class="btn btn-sm btn-light">&rarr;</a>
             </div>
             <button type="button" class="btn btn-navy" onclick="openShiftModal()">
                 + Atur Jadwal Shift
             </button>
         </div>
     </div>
+
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ $errors->first() }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
 
     {{-- Keterangan Shift --}}
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small text-muted">
@@ -29,6 +45,16 @@
         <span class="badge badge-soft-muted px-3 py-2">Libur / Off</span>
     </div>
 
+    @php
+        $dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $shiftMeta = [
+            'pagi'  => ['class' => 'badge-soft-info',    'label' => '10:00 - 18:00'],
+            'siang' => ['class' => 'badge-soft-warning', 'label' => '13:00 - 21:00'],
+            'full'  => ['class' => 'badge-soft-success', 'label' => '10:00 - 21:00'],
+            'off'   => ['class' => 'badge-soft-muted',   'label' => 'Libur / Off'],
+        ];
+    @endphp
+
     {{-- Tabel Jadwal Mingguan --}}
     <div class="table-card">
         <div class="table-responsive">
@@ -36,88 +62,64 @@
                 <thead>
                     <tr>
                         <th>Barber &amp; Stilis</th>
-                        <th class="text-center">Senin (23)</th>
-                        <th class="text-center">Selasa (24)</th>
-                        <th class="text-center">Rabu (25)</th>
-                        <th class="text-center table-warning">Kamis (26)</th>
-                        <th class="text-center">Jumat (27)</th>
-                        <th class="text-center">Sabtu (28)</th>
-                        <th class="text-center">Minggu (29)</th>
+                        @foreach($weekDates as $idx => $date)
+                            <th class="text-center {{ $date->isToday() ? 'table-warning' : '' }}">
+                                {{ $dayNames[$idx] }} ({{ $date->format('d') }})
+                            </th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
-                    @php
-                        $dummyShifts = [
-                            [
-                                'name' => 'Ryan', 'role' => 'Senior Barber',
-                                'days' => [
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'off',  'label' => 'Libur / Off'],
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                ]
-                            ],
-                            [
-                                'name' => 'Eka', 'role' => 'Stylist & Colourist',
-                                'days' => [
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                    ['type' => 'off',  'label' => 'Libur / Off'],
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                ]
-                            ],
-                            [
-                                'name' => 'Dinar', 'role' => 'Grooming Specialist',
-                                'days' => [
-                                    ['type' => 'off',  'label' => 'Libur / Off'],
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                    ['type' => 'siang', 'label' => '13:00 - 21:00'],
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'pagi', 'label' => '10:00 - 18:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                    ['type' => 'full', 'label' => '10:00 - 21:00'],
-                                ]
-                            ]
-                        ];
-
-                        $badgeMap = [
-                            'pagi'  => 'badge-soft-info',
-                            'siang' => 'badge-soft-warning',
-                            'full'  => 'badge-soft-success',
-                            'off'   => 'badge-soft-muted',
-                        ];
-                    @endphp
-
-                    @foreach($dummyShifts as $barber)
-                    <tr>
-                        <td>
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="barber-avatar-placeholder">{{ substr($barber['name'], 0, 1) }}</div>
-                                <div>
-                                    <div class="fw-semibold text-dark">{{ $barber['name'] }}</div>
-                                    <small class="text-muted">{{ $barber['role'] }}</small>
-                                </div>
-                            </div>
-                        </td>
-                        @foreach($barber['days'] as $index => $shift)
-                        <td class="text-center {{ $index === 3 ? 'table-warning' : '' }}">
-                            <button type="button"
-                                class="btn btn-sm w-100 fw-semibold {{ $badgeMap[$shift['type']] }}"
-                                data-barber="{{ $barber['name'] }}"
-                                data-type="{{ $shift['type'] }}"
-                                onclick="openShiftModal(this.dataset.barber, this.dataset.type)">
-                                {{ $shift['label'] }}
-                            </button>
-                        </td>
+                    @if($barbers->isEmpty())
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Belum ada data barber. Silakan tambahkan barber terlebih dahulu di menu Barber &amp; Stylist.
+                            </td>
+                        </tr>
+                    @else
+                        @foreach($barbers as $barber)
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="barber-avatar-placeholder">{{ strtoupper(substr($barber->name, 0, 1)) }}</div>
+                                        <div>
+                                            <div class="fw-semibold text-dark">{{ $barber->name }}</div>
+                                            <small class="text-muted">Barber</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                @foreach($weekDates as $date)
+                                    @php
+                                        $dateStr = $date->toDateString();
+                                        $key = $barber->id . '_' . $dateStr;
+                                        $existingShift = isset($shifts[$key]) ? $shifts[$key]->first() : null;
+                                        $type = $existingShift ? $existingShift->shift_type : null;
+                                    @endphp
+                                    <td class="text-center {{ $date->isToday() ? 'table-warning' : '' }}">
+                                        @if($type && isset($shiftMeta[$type]))
+                                            <button type="button"
+                                                class="btn btn-sm w-100 fw-semibold {{ $shiftMeta[$type]['class'] }}"
+                                                data-barber-id="{{ $barber->id }}"
+                                                data-date="{{ $dateStr }}"
+                                                data-type="{{ $type }}"
+                                                onclick="openShiftModal(this.dataset.barberId, this.dataset.date, this.dataset.type)">
+                                                {{ $shiftMeta[$type]['label'] }}
+                                            </button>
+                                        @else
+                                            <button type="button"
+                                                class="btn btn-sm btn-outline-secondary w-100"
+                                                data-barber-id="{{ $barber->id }}"
+                                                data-date="{{ $dateStr }}"
+                                                data-type="pagi"
+                                                onclick="openShiftModal(this.dataset.barberId, this.dataset.date, this.dataset.type)">
+                                                + Set Shift
+                                            </button>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
                         @endforeach
-                    </tr>
-                    @endforeach
+                    @endif
                 </tbody>
             </table>
         </div>
@@ -138,21 +140,21 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="modalBarber" class="form-label fw-semibold">Pilih Barber</label>
-                        <select id="modalBarber" name="barber_name" class="form-select">
-                            <option value="Ryan">Ryan</option>
-                            <option value="Eka">Eka</option>
-                            <option value="Dinar">Dinar</option>
+                        <select id="modalBarber" name="barber_id" class="form-select" required>
+                            @foreach($barbers as $barber)
+                                <option value="{{ $barber->id }}">{{ $barber->name }}</option>
+                            @endforeach
                         </select>
                     </div>
 
                     <div class="mb-3">
                         <label for="modalDate" class="form-label fw-semibold">Tanggal</label>
-                        <input type="date" id="modalDate" name="shift_date" class="form-control" value="2026-11-26">
+                        <input type="date" id="modalDate" name="shift_date" class="form-control" value="{{ now()->toDateString() }}" required>
                     </div>
 
                     <div class="mb-0">
                         <label for="modalShiftType" class="form-label fw-semibold">Tipe Shift</label>
-                        <select id="modalShiftType" name="shift_type" class="form-select">
+                        <select id="modalShiftType" name="shift_type" class="form-select" required>
                             <option value="pagi">Shift Pagi (10:00 - 18:00)</option>
                             <option value="siang">Shift Siang (13:00 - 21:00)</option>
                             <option value="full">Full Day (10:00 - 21:00)</option>
@@ -171,8 +173,12 @@
 </div>
 
 <script>
-    function openShiftModal(barber = 'Ryan', type = 'pagi') {
-        document.getElementById('modalBarber').value = barber;
+    function openShiftModal(barberId = '', date = '{{ now()->toDateString() }}', type = 'pagi') {
+        const barberSelect = document.getElementById('modalBarber');
+        if (barberId) {
+            barberSelect.value = barberId;
+        }
+        document.getElementById('modalDate').value = date;
         document.getElementById('modalShiftType').value = type;
         const shiftModal = new bootstrap.Modal(document.getElementById('shiftModal'));
         shiftModal.show();

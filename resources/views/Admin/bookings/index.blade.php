@@ -9,6 +9,20 @@
     </div>
 </div>
 
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ $errors->first() }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
 <!-- Filter & Pencarian -->
 <div class="stat-card mb-4">
     <form method="GET" action="{{ route('admin.bookings.index') }}" class="row g-2 align-items-end">
@@ -24,10 +38,10 @@
             <label class="form-label small fw-semibold">Status Reservasi</label>
             <select name="status" class="form-select">
                 <option value="">Semua Status</option>
-                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending / Menunggu</option>
-                <option value="Dikonfirmasi" {{ request('status') == 'Dikonfirmasi' ? 'selected' : '' }}>Dikonfirmasi</option>
-                <option value="Selesai" {{ request('status') == 'Selesai' ? 'selected' : '' }}>Selesai</option>
-                <option value="Dibatalkan" {{ request('status') == 'Dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
+                <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
+                <option value="confirmed" {{ request('status') == 'confirmed' ? 'selected' : '' }}>Dikonfirmasi</option>
+                <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
+                <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Ditolak</option>
             </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
@@ -75,63 +89,59 @@
                                 <div class="text-muted">{{ $b->service_name }} • <span class="text-success fw-semibold">Rp {{ number_format($b->service_price, 0, ',', '.') }}</span></div>
                             </td>
                             <td>
-                                
-                    @if($b->payment_method)
-                        <span class="badge bg-light text-dark border">
-                            {{ $b->payment_method }}
-                        </span>
+                                @if($b->payment_method)
+                                    <span class="badge bg-light text-dark border">
+                                        {{ $b->payment_method }}
+                                    </span>
 
-                        <span class="badge bg-{{ $b->payment_status == 'paid' ? 'success' : 'warning text-dark' }}">
-                            {{ $b->payment_status ?? 'pending' }}
-                        </span>
+                                    <span class="badge bg-{{ in_array($b->payment_status, ['paid', 'settlement', 'capture']) ? 'success' : 'warning text-dark' }}">
+                                        {{ $b->payment_status ?? 'pending' }}
+                                    </span>
 
-                        @if($b->order_id)
-                            <div class="small text-muted mt-1">
-                                Order: {{ $b->order_id }}
-                            </div>
-                        @endif
-                    @else
-                        <span class="text-muted fst-italic">Belum bayar</span>
-                    @endif
-
+                                    @if($b->order_id)
+                                        <div class="small text-muted mt-1">
+                                            Order: {{ $b->order_id }}
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="text-muted fst-italic">Belum bayar</span>
+                                @endif
                             </td>
                             <td>
                                 @php
-                                    $badgeClass = match($b->status) {
-                                        'Dikonfirmasi' => 'primary',
-                                        'Selesai' => 'success',
-                                        'Dibatalkan' => 'danger',
-                                        default => 'warning text-dark',
+                                    $statusConfig = match($b->status) {
+                                        'confirmed' => ['class' => 'primary', 'label' => 'Dikonfirmasi'],
+                                        'cancelled' => ['class' => 'secondary', 'label' => 'Dibatalkan'],
+                                        'rejected'  => ['class' => 'danger', 'label' => 'Ditolak'],
+                                        default     => ['class' => 'warning text-dark', 'label' => 'Pending'],
                                     };
                                 @endphp
-                                <span class="badge bg-{{ $badgeClass }}">{{ $b->status }}</span>
+                                <span class="badge bg-{{ $statusConfig['class'] }}">{{ $statusConfig['label'] }}</span>
                             </td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
-                                    @if(in_array($b->status, ['pending', 'MenungguKonfirmasi']))
+                                    @if($b->status === 'pending')
                                         <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="confirmed">
                                             <button type="submit" class="btn btn-navy btn-sm">Konfirmasi</button>
                                         </form>
-                                    @endif
 
-                                    @if($b->status == 'Dikonfirmasi')
-                                        <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="status" value="Selesai">
-                                            <button type="submit" class="btn btn-success btn-sm">Selesai</button>
-                                        </form>
-                                    @endif
-
-                                    @if(!in_array($b->status, ['Selesai', 'Dibatalkan']))
                                         <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline ms-1">
                                             @csrf
                                             @method('PATCH')
-                                            <input type="hidden" name="status" value="Dibatalkan">
-                                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Batalkan reservasi ini?')">Batal</button>
+                                            <input type="hidden" name="status" value="rejected">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Tolak reservasi ini?')">Tolak</button>
+                                        </form>
+                                    @endif
+
+                                    @if($b->status === 'confirmed')
+                                        <form action="{{ route('admin.bookings.status', $b->id) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="status" value="cancelled">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Batalkan reservasi yang sudah dikonfirmasi ini?')">Batalkan</button>
                                         </form>
                                     @endif
                                 </div>
