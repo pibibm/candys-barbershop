@@ -12,32 +12,44 @@
     </button>
 </div>
 
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ $errors->first() }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
 <div class="stat-card">
     <div class="table-responsive">
         <table class="table table-hover align-middle small">
             <thead class="table-light">
                 <tr>
                     <th>Nama Layanan</th>
+                    <th>Kategori</th>
                     <th>Harga</th>
-                    <th>Durasi</th>
-                    <th>Deskripsi</th>
                     <th class="text-end">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @if($services->isEmpty())
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Belum ada layanan tersedia.</td>
+                        <td colspan="4" class="text-center text-muted py-4">Belum ada layanan tersedia.</td>
                     </tr>
                 @else
                     @foreach($services as $service)
                         <tr>
                             <td class="fw-bold">{{ $service->name }}</td>
-                            <td class="fw-semibold text-success">Rp {{ number_format($service->price, 0, ',', '.') }}</td>
                             <td>
-                                <span class="badge bg-light text-dark border">{{ $service->duration ?? 45 }} Menit</span>
+                                <span class="badge bg-light text-dark border">{{ $service->category }}</span>
                             </td>
-                            <td class="text-muted">{{ $service->description ?? '-' }}</td>
+                            <td class="fw-semibold text-success">Rp {{ number_format($service->price, 0, ',', '.') }}</td>
                             <td class="text-end">
                                 <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editServiceModal{{ $service->id }}">
                                     <i class="bi bi-pencil"></i> Edit
@@ -67,19 +79,13 @@
                                             <label class="form-label small fw-semibold">Nama Layanan</label>
                                             <input type="text" name="name" value="{{ $service->name }}" class="form-control" required>
                                         </div>
-                                        <div class="row g-2 mb-3">
-                                            <div class="col-7">
-                                                <label class="form-label small fw-semibold">Harga (Rp)</label>
-                                                <input type="number" name="price" value="{{ $service->price }}" class="form-control" min="0" required>
-                                            </div>
-                                            <div class="col-5">
-                                                <label class="form-label small fw-semibold">Durasi (Menit)</label>
-                                                <input type="number" name="duration" value="{{ $service->duration ?? 45 }}" class="form-control" min="10">
-                                            </div>
+                                        <div class="mb-3">
+                                            <label class="form-label small fw-semibold">Kategori</label>
+                                            <input type="text" name="category" value="{{ $service->category }}" class="form-control" placeholder="Contoh: Haircut, Treatment, Package" required>
                                         </div>
                                         <div class="mb-0">
-                                            <label class="form-label small fw-semibold">Deskripsi Layanan</label>
-                                            <textarea name="description" rows="3" class="form-control">{{ $service->description ?? '' }}</textarea>
+                                            <label class="form-label small fw-semibold">Harga (Rp)</label>
+                                            <input type="number" name="price" value="{{ $service->price }}" class="form-control" min="0" required>
                                         </div>
                                     </div>
                                     <div class="modal-footer">
@@ -108,21 +114,15 @@
             <div class="modal-body">
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">Nama Layanan</label>
-                    <input type="text" name="name" class="form-control" placeholder="Contoh: Signature Haircut & Wash" required>
+                    <input type="text" name="name" class="form-control" placeholder="Contoh: Signature Haircut" required>
                 </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-7">
-                        <label class="form-label small fw-semibold">Harga (Rp)</label>
-                        <input type="number" name="price" class="form-control" placeholder="150000" min="0" required>
-                    </div>
-                    <div class="col-5">
-                        <label class="form-label small fw-semibold">Durasi (Menit)</label>
-                        <input type="number" name="duration" value="45" class="form-control" min="10">
-                    </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Kategori</label>
+                    <input type="text" name="category" class="form-control" placeholder="Contoh: Haircut, Treatment, Package" required>
                 </div>
                 <div class="mb-0">
-                    <label class="form-label small fw-semibold">Deskripsi Layanan</label>
-                    <textarea name="description" rows="3" class="form-control" placeholder="Rincian perawatan yang didapat customer..."></textarea>
+                    <label class="form-label small fw-semibold">Harga (Rp)</label>
+                    <input type="number" name="price" class="form-control" placeholder="75000" min="0" required>
                 </div>
             </div>
             <div class="modal-footer">

@@ -14,4 +14,9 @@ class Barber extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    public function shifts()
+    {
+        return $this->hasMany(Shift::class);
+    }
 }

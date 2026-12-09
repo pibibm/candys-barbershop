@@ -1,11 +1,11 @@
 @extends('layouts.admin')
-@section('title', 'Manajemen Barber & Stilis')
+@section('title', 'Manajemen Barber & Stylist')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <small class="text-uppercase text-muted fw-bold">Tim Stilis • Canggu Station</small>
-        <h3 class="fw-bold mb-0">Barber &amp; Stilis</h3>
+        <small class="text-uppercase text-muted fw-bold">Tim Stylist • Canggu Station</small>
+        <h3 class="fw-bold mb-0">Barber &amp; Stylist</h3>
     </div>
     <button type="button" class="btn btn-navy" data-bs-toggle="modal" data-bs-target="#addBarberModal">
         <i class="bi bi-plus-lg me-1"></i> Tambah Barber
